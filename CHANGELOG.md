@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- README: the Composer install now works. The package is not on Packagist yet, so the README adds a `vcs` repository for the plugin itself as well as for `indianopinion/llm-json-php`, and says the Packagist listing is pending.
+
 ## [0.1.0] - 2026-11-19
 
 ### Added
