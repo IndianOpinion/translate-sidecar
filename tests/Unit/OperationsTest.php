@@ -142,7 +142,7 @@ final class OperationsTest extends TestCase
             $store->insert(new \IndianOpinion\TranslateSidecar\Storage\Row());
             self::fail('A write must be refused.');
         } catch (SchemaException $e) {
-            self::assertStringContainsString('verify-schema', $e->getMessage());
+            self::assertStringContainsString('"wp translate-sidecar verify-schema"', $e->getMessage());
         }
         $plugin = new Plugin($store, $this->clock, $schema);
         $lines = [];
@@ -160,7 +160,9 @@ final class OperationsTest extends TestCase
         \WpStub::$admin = true;
         ob_start();
         (new \IndianOpinion\TranslateSidecar\Admin\Admin($plugin))->notices();
-        self::assertStringContainsString('created_by', (string) ob_get_clean());
+        $notice = (string) ob_get_clean();
+        self::assertStringContainsString('created_by', $notice);
+        self::assertStringContainsString('wp translate-sidecar verify-schema', $notice);
         self::assertSame('critical', (new SiteHealth($plugin))->run('schema')['status']);
 
         $GLOBALS['dbdelta_skip'] = [];

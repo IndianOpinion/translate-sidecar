@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `wp translate-sidecar verify-schema` and `wp translate-sidecar purge-language` now exist under the names the README, the admin notice and the error messages give. 0.1.0 registered them as `verify_schema` and `purge_language`, which stay as aliases. A test now checks every documented command against the names WP-CLI registers.
+
 ## [0.1.0] - 2026-11-19
 
 ### Added

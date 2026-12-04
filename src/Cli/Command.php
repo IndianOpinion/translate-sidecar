@@ -326,6 +326,9 @@ final class Command
 
     /**
      * Compares the tables with the expected columns. Exits 1 on a mismatch.
+     *
+     * @subcommand verify-schema
+     * @alias verify_schema
      */
     public function verify_schema(): int // phpcs:ignore PSR1.Methods.CamelCapsMethodName -- WP-CLI subcommand name.
     {
@@ -356,6 +359,9 @@ final class Command
      *
      * --yes
      * : Confirm.
+     *
+     * @subcommand purge-language
+     * @alias purge_language
      *
      * @param list<string> $args
      * @param array<string, string|bool> $assoc
