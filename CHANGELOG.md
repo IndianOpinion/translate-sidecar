@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Tests: the last doc-comment `@dataProvider` is now a `#[DataProvider]` attribute. PHPUnit 12 ignores doc-comment metadata, so that test failed with an `ArgumentCountError` there. A test now keeps doc-comment metadata out of the suite.
+
 ## [0.1.0] - 2026-11-19
 
 ### Added
