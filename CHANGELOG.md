@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `wp translate-sidecar verify-schema` and `wp translate-sidecar purge-language` now exist under the names the README, the admin notice and the error messages give. 0.1.0 registered them as `verify_schema` and `purge_language`, which stay as aliases. A test now checks every documented command against the names WP-CLI registers. The `--yes` of `purge-language` is written `[--yes]` in the command's synopsis, because WP-CLI refuses to run a command whose synopsis has a bare flag; the command still refuses to purge without it.
+- README: the Composer install now works while the Packagist listing is pending. It adds the plugin and `indianopinion/llm-json-php` as `vcs` sources with `"no-api": true`, so no GitHub token is needed, and gives the steps that put the plugin in the site's plugins folder rather than `vendor/`: allowing and requiring `composer/installers`, and `installer-paths` when `composer.json` is not in the WordPress root. It also says that the llm-json-php adapter needs the site to load the project's `vendor/autoload.php`.
 - Tests: the last doc-comment `@dataProvider` is now a `#[DataProvider]` attribute. PHPUnit 12 ignores doc-comment metadata, so that test failed with an `ArgumentCountError` there. A test now keeps doc-comment metadata out of the suite.
 
 ## [0.1.0] - 2026-11-19
