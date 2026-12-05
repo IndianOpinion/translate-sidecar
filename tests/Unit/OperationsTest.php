@@ -29,6 +29,34 @@ final class OperationsTest extends TestCase
         self::assertStringContainsString('Written from scratch; not derived from any third-party plugin.', $readme);
     }
 
+    /**
+     * Issue 8: "--yes" is written "[--yes]" in the synopsis so WP-CLI accepts
+     * the command, so the method itself must still refuse without it.
+     */
+    public function testPurgeLanguageRefusesWithoutYes(): void
+    {
+        $lines = [];
+        $code = null;
+        $cli = new Command($this->plugin, static function (string $l) use (&$lines): void {
+            $lines[] = $l;
+        }, static function (int $c) use (&$code): void {
+            $code = $c;
+        });
+        $row = new \IndianOpinion\TranslateSidecar\Storage\Row();
+        $row->postId = 1;
+        $row->lang = 'fr';
+        $row->state = \IndianOpinion\TranslateSidecar\Storage\Row::CANDIDATE;
+        $this->store->insert($row);
+        self::assertSame(1, $cli->purge_language(['fr']));
+        self::assertSame(1, $cli->purge_language(['fr'], ['yes' => false]));
+        self::assertSame(1, $code);
+        self::assertSame('Usage: wp translate-sidecar purge-language <xx> --yes', $lines[0]);
+        self::assertCount(1, $this->store->rowsFor(1, 'fr'), 'nothing deleted');
+        self::assertSame(0, $cli->purge_language(['fr'], ['yes' => true]));
+        self::assertSame('Purged 1 rows.', end($lines));
+        self::assertCount(0, $this->store->rowsFor(1, 'fr'));
+    }
+
     /** Test 79 (case 93). */
     public function testLaterPageAtPrefixIsFlagged(): void
     {

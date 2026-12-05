@@ -357,8 +357,10 @@ final class Command
      * <xx>
      * : Language prefix.
      *
-     * --yes
-     * : Confirm.
+     * [--yes]
+     * : Required. Confirms the purge; without it the command refuses and
+     * deletes nothing. Written as optional because WP-CLI accepts a flag
+     * only as an optional part of the synopsis.
      *
      * @subcommand purge-language
      * @alias purge_language
