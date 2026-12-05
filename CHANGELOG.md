@@ -8,7 +8,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- README: the Composer install now works. The package is not on Packagist yet, so the README adds a `vcs` repository for the plugin itself as well as for `indianopinion/llm-json-php`, and says the Packagist listing is pending.
+- README: the Composer install now works while the Packagist listing is pending. It adds the plugin and `indianopinion/llm-json-php` as `vcs` sources with `"no-api": true`, so no GitHub token is needed, and gives the steps that put the plugin in the site's plugins folder rather than `vendor/`: allowing and requiring `composer/installers`, and `installer-paths` when `composer.json` is not in the WordPress root. It also says that the llm-json-php adapter needs the site to load the project's `vendor/autoload.php`.
 
 ## [0.1.0] - 2026-11-19
 
