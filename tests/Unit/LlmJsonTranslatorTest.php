@@ -20,6 +20,7 @@ use IndianOpinion\TranslateSidecar\Tests\Support\TestCase;
 use IndianOpinion\TranslateSidecar\Translator\LlmJsonTranslator;
 use IndianOpinion\TranslateSidecar\Translator\TranslationRequest;
 use IndianOpinion\TranslateSidecar\Translator\TranslatorException;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The llm-json-php adapter (PRD 5.1) against the library's own mock
@@ -102,9 +103,7 @@ final class LlmJsonTranslatorTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider failures
-     */
+    #[DataProvider('failures')]
     public function testFailuresMapToTheRunnersTerms(HttpResponse $reply, string $code, bool $retryable, bool $credit): void
     {
         $translator = new LlmJsonTranslator(self::client(new MockTransport($reply)));
