@@ -25,14 +25,28 @@ This project came out of the work on indianopinion.org and is written from scrat
 
 Requirements: PHP 8.1 or later, WordPress 6.4 or later, MySQL 5.7+ or MariaDB 10.4+, pretty permalinks.
 
-**With Composer.** The model adapter depends on [`indianopinion/llm-json-php`](https://github.com/IndianOpinion/llm-json-php), which is not on Packagist yet. Composer reads repositories only from the root project, so add it to yours first:
+**With Composer.** Neither this plugin nor the library its model adapter depends on, [`indianopinion/llm-json-php`](https://github.com/IndianOpinion/llm-json-php), is on Packagist yet; the listing is pending. Until then Composer installs both straight from GitHub. Composer reads repositories only from the root project, so add both to your site's `composer.json`. The package type is `wordpress-plugin`, and Composer puts such a package in `vendor/`, where WordPress never loads it, unless the project uses [`composer/installers`](https://github.com/composer/installers). This package does not pull that in, so the project has to. Run these where your `composer.json` is (run `composer init` first if there is none):
 
 ```sh
+composer config repositories.translate-sidecar '{"type": "vcs", "url": "https://github.com/IndianOpinion/translate-sidecar", "no-api": true}'
 composer config repositories.llm-json-php '{"type": "vcs", "url": "https://github.com/IndianOpinion/llm-json-php", "no-api": true}'
+composer config allow-plugins.composer/installers true
+composer require composer/installers
 composer require indianopinion/translate-sidecar
 ```
 
-With `composer/installers` the package lands in `wp-content/plugins/`. Activate it as usual. Activation creates three tables and checks them with `SHOW COLUMNS`. Inside the plugin's own checkout, `composer install` installs the library into `vendor/` and the plugin loads it from there.
+- `allow-plugins`: `composer/installers` is a Composer plugin, and Composer 2.2 and later refuse to run a plugin that `allow-plugins` does not list. Without that line, `composer require composer/installers` stops with "blocked by your allow-plugins config" when it cannot ask (CI, scripts, `--no-interaction`).
+- Where the plugin lands: `composer/installers` puts it in `wp-content/plugins/translate-sidecar/` relative to `composer.json`. That is your site's plugins folder only when `composer.json` sits in the WordPress root (next to `wp-config.php`). If it sits elsewhere, say where the plugins folder is **before** requiring the plugin, with the path relative to `composer.json`, for example for WordPress in `web/`:
+
+  ```sh
+  composer config --json extra.installer-paths '{"web/wp-content/plugins/{$name}/": ["type:wordpress-plugin"]}'
+  ```
+
+  Bedrock and similar projects already set `installer-paths` and allow the plugin, so there only the two `repositories` commands and the last command are needed.
+- `"no-api": true` makes Composer read the repository with git over HTTPS instead of the GitHub API. A plain `vcs` entry reads every branch and tag through the API, which allows anonymous callers 60 requests an hour, so it often fails without a GitHub token on shared machines and CI runners. With `no-api`, no token is needed, but the machine running Composer needs `git`.
+- Where the library lands: llm-json-php is a plain Composer library, so it stays in the project's `vendor/` folder. The plugin loads only its own autoloader and a `vendor/autoload.php` inside its own folder, which a Composer install does not create, so it finds the library only on a site that loads the project's `vendor/autoload.php` before plugins load. Bedrock does. On a plain WordPress site, add it to `wp-config.php` above the line that loads `wp-settings.php`, with the path to your `vendor/` folder, for example `require_once __DIR__ . '/vendor/autoload.php';` when `composer.json` is in the WordPress root. Without that line the plugin still runs, but the llm-json-php adapter is not offered; the manual adapter and the `translate_sidecar_llm_caller` filter still work.
+
+Activate the plugin as usual. Activation creates three tables and checks them with `SHOW COLUMNS`. When the packages are on Packagist, the two `repositories` entries can go. Inside the plugin's own checkout, `composer install` installs the library into `vendor/` and the plugin loads it from there.
 
 **Without Composer.** Download a release, unzip it into `wp-content/plugins/translate-sidecar/` and activate it. The plugin loads its own autoloader (`src/autoload.php`) and, when present, `vendor/autoload.php`. Without llm-json-php the plugin still runs: the manual adapter works, and a model can be plugged in with the `translate_sidecar_llm_caller` filter (see `examples/llm-caller.php`). To use the llm-json-php adapter without Composer, require the library's `bootstrap.php` from a must-use plugin.
 
