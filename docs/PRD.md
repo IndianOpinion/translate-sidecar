@@ -555,8 +555,12 @@ the translation memory.
 ### 4.11 Lifecycle of the original
 
 87. Original moved to draft, pending, private or scheduled: translations
-    stop routing. Their URLs answer 302 to the original URL, which itself
-    answers whatever WordPress answers. Rows are kept.
+    stop routing. For a user who may read the original, their URLs answer
+    302 to the original URL (with `Cache-Control: private, no-store`),
+    which itself answers whatever WordPress answers. For everyone else they
+    answer the same 404 as a slug that does not exist, so the route does
+    not reveal which unpublished posts exist or their IDs. Old slugs of
+    such a post answer the same way. Rows are kept.
 88. Original trashed: translation URLs answer 410. Restoring from the
     trash restores routing for rows that are still `live`.
 89. Original deleted permanently: its rows and its translation memory
@@ -1074,7 +1078,8 @@ layer; guard and script tests are pure.
     filter returns null and the own tick runs it. (85)
 76. spend-meter: deny stops the call; a reservation is followed by exactly
     one record or release; an unknown reason is a deny. (86)
-77. Original to draft, private, scheduled or protected: 302; deleted: rows
+77. Original to draft, private or scheduled: 404 like an unknown slug for
+    a visitor who may not read it, 302 for one who may; protected: 302; deleted: rows
     gone and sitemaps dirty; type removed: no routes. (87, 89, 90, 91)
 78. Plain permalinks: notice, no routes, no hreflang, no sitemaps, review
     still works. (92)

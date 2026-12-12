@@ -158,13 +158,20 @@ final class RoutingTest extends TestCase
     public function testOriginalLifecycle(): void
     {
         $this->live(1, 'fr');
+        // A user who may read the unpublished original is sent to it, with a
+        // header that keeps the redirect out of shared caches. Anonymous
+        // visitors are covered by testHiddenOriginalAnswersLikeAnUnknownSlug.
+        \WpStub::$caps[2][] = 'read_post';
+        \WpStub::$currentUser = 2;
         foreach (['draft', 'private', 'future', 'pending'] as $status) {
             \WpStub::$posts[1]->post_status = $status;
             $this->plugin->translations->forget(1);
             $d = $this->plugin->router->decide('fr', self::SLUG);
             self::assertSame(302, $d->status, $status);
             self::assertSame('https://example.test/?p=1', $d->location);
+            self::assertSame('private, no-store', $d->cacheControl, $status);
         }
+        \WpStub::$currentUser = 0;
         \WpStub::$posts[1]->post_status = 'publish';
         \WpStub::$posts[1]->post_password = 'pw';
         $this->plugin->translations->forget(1);
@@ -182,6 +189,61 @@ final class RoutingTest extends TestCase
         do_action('before_delete_post', 1);
         self::assertSame([], $this->store->rowsFor(1, 'fr'));
         self::assertGreaterThan(0, $this->plugin->sitemapCache->dirtyAt('fr'));
+    }
+
+    /**
+     * Case 87: an anonymous visitor cannot tell a draft, pending, scheduled
+     * or private original (or an old slug of one) from a slug that does not
+     * exist. Every answer is the same 404 with no location, no cache header
+     * and the same query.
+     */
+    public function testHiddenOriginalAnswersLikeAnUnknownSlug(): void
+    {
+        $this->live(1, 'fr');
+        $unknown = $this->plugin->router->decide('fr', 'no-such-post');
+        $unknownQuery = $this->plugin->router->onRequest(['ts_lang' => 'fr', 'ts_path' => 'no-such-post']);
+        self::assertSame(404, $unknown->status);
+
+        foreach (['draft', 'private', 'future', 'pending'] as $status) {
+            \WpStub::$posts[1]->post_status = $status;
+            $this->plugin->translations->forget(1);
+            foreach ([self::SLUG, 'old-' . self::SLUG] as $path) {
+                if ($path !== self::SLUG) {
+                    \WpStub::$posts[1]->post_name = 'renamed';
+                    add_post_meta(1, '_wp_old_slug', $path);
+                }
+                $d = $this->plugin->router->decide('fr', $path);
+                $label = $status . ' ' . $path;
+                self::assertSame($unknown->status, $d->status, $label);
+                self::assertNull($d->location, $label);
+                self::assertSame($unknown->cacheControl, $d->cacheControl, $label);
+                self::assertSame($unknown->why, $d->why, $label);
+                self::assertSame($unknownQuery, $this->plugin->router->onRequest(['ts_lang' => 'fr', 'ts_path' => $path]), $label);
+                $this->plugin->router->respond();
+                self::assertSame([], \WpStub::$redirects, $label);
+            }
+            \WpStub::$posts[1]->post_name = self::SLUG;
+            delete_post_meta(1, '_wp_old_slug');
+        }
+
+        // The same holds on branches checked before visibility: a hidden
+        // native post, and a language that is not published.
+        \WpStub::$posts[1]->post_status = 'draft';
+        update_post_meta(1, Posts::META_SOURCE_LANG, 'fr');
+        self::assertSame(404, $this->plugin->router->decide('fr', self::SLUG)->status);
+        delete_post_meta(1, Posts::META_SOURCE_LANG);
+        $this->plugin->registry->setSwitch('fr', 'publish', false);
+        self::assertSame(404, $this->plugin->router->decide('fr', self::SLUG)->status);
+
+        // A published original that is password protected has a public URL,
+        // so it keeps the 302 to it.
+        $this->plugin->registry->setSwitch('fr', 'publish', true);
+        \WpStub::$posts[1]->post_status = 'publish';
+        \WpStub::$posts[1]->post_password = 'pw';
+        $this->plugin->translations->forget(1);
+        $d = $this->plugin->router->decide('fr', self::SLUG);
+        self::assertSame(302, $d->status);
+        self::assertSame('https://example.test/' . self::SLUG . '/', $d->location);
     }
 
     /** Test 78 (case 92). */
