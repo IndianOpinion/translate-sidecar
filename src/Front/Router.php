@@ -15,7 +15,10 @@ use IndianOpinion\TranslateSidecar\Translations;
 /**
  * Routes /xx/slug/ to the original post rendered as a translation, and
  * answers every other case with a redirect or a status (cases 26 to 38).
- * Fails closed: any doubt is a 302 to the original.
+ * Fails closed: any doubt is a 302 to the original. An original the visitor
+ * may not read (draft, pending, scheduled, private) answers the same 404 as
+ * a slug that does not exist, so the route cannot be used to learn which
+ * unpublished posts exist or their IDs.
  */
 final class Router
 {
@@ -145,11 +148,14 @@ final class Router
             }
             $moved = $this->findByOldSlug($path, $types);
             if ($moved !== null) {
+                if ($this->isHiddenFrom($moved)) {
+                    return self::hidden($lang, $moved);
+                }
                 if ($language->publish && $this->posts->isPubliclyViewable($moved)) {
                     return new Decision(301, $lang, (int) $moved->ID, $this->translations->buildUrl($moved, $lang), null, 'old_slug');
                 }
 
-                return new Decision(302, $lang, (int) $moved->ID, (string) get_permalink($moved), null, 'old_slug', self::SHORT_CACHE);
+                return new Decision(302, $lang, (int) $moved->ID, (string) get_permalink($moved), null, 'old_slug', self::redirectCache($moved));
             }
 
             return new Decision(404, $lang, 0, null, null, 'no_post');
@@ -159,18 +165,21 @@ final class Router
         if ($post->post_status === 'trash') {
             return $this->trashed($post, $lang);
         }
+        if ($this->isHiddenFrom($post)) {
+            return self::hidden($lang, $post);
+        }
         $native = $this->posts->nativeLanguage($post);
         if ($native !== null && $native->prefix === $lang) {
-            return new Decision(301, $lang, $id, $original, null, 'native');
+            return new Decision(301, $lang, $id, $original, null, 'native', $post->post_status === 'publish' ? null : 'private, no-store');
         }
         if (!$this->posts->isTranslatableType((string) $post->post_type)) {
-            return new Decision(302, $lang, $id, $original, null, 'type_not_translatable', self::SHORT_CACHE);
+            return new Decision(302, $lang, $id, $original, null, 'type_not_translatable', self::redirectCache($post));
         }
         if (!$language->publish) {
-            return new Decision(302, $lang, $id, $original, null, 'language_unpublished', self::SHORT_CACHE);
+            return new Decision(302, $lang, $id, $original, null, 'language_unpublished', self::redirectCache($post));
         }
         if (!$this->posts->isPubliclyViewable($post)) {
-            return new Decision(302, $lang, $id, $original, null, 'original_not_public', self::SHORT_CACHE);
+            return new Decision(302, $lang, $id, $original, null, 'original_not_public', self::redirectCache($post));
         }
         $row = $this->translations->live($id, $lang);
         if ($row !== null) {
@@ -226,6 +235,41 @@ final class Router
         return $rows !== []
             ? new Decision(410, $lang, (int) $post->ID, null, null, 'trashed')
             : new Decision(404, $lang, (int) $post->ID, null, null, 'trashed_never_live');
+    }
+
+    /**
+     * True when the original is not published (draft, pending, scheduled,
+     * private or any other non-public status) and the current user may not
+     * read it. Password protected posts are published: their URL is public,
+     * so they keep the 302 to the original.
+     */
+    private function isHiddenFrom(\WP_Post $post): bool
+    {
+        if ($post->post_status === 'publish') {
+            return false;
+        }
+
+        return !current_user_can('read_post', (int) $post->ID);
+    }
+
+    /**
+     * The answer for a hidden original: the same status, location and
+     * cache header as a slug that does not exist. The post ID stays inside
+     * the decision only so a reviewer's signed preview still works; nothing
+     * in a 404 response carries it.
+     */
+    private static function hidden(string $lang, \WP_Post $post): Decision
+    {
+        return new Decision(404, $lang, (int) $post->ID, null, null, 'no_post');
+    }
+
+    /**
+     * A redirect to an unpublished original is only sent to a user who may
+     * read it, so it must not be stored by a shared cache.
+     */
+    private static function redirectCache(\WP_Post $post): string
+    {
+        return $post->post_status === 'publish' ? self::SHORT_CACHE : 'private, no-store';
     }
 
     private static function trashedPath(string $path): string
