@@ -156,7 +156,7 @@ wp translate-sidecar purge-language <xx> --yes
 
 In 0.1.0 the last two were registered as `verify_schema` and `purge_language`; those names still work as aliases.
 
-Exit codes: 0 ok, 1 error, 2 refused by the cap, the kill switch or the spend meter. A real system cron can replace WP-Cron: `*/5 * * * * wp translate-sidecar run`.
+Exit codes: 0 ok, 1 error, 2 refused by the cap, the kill switch or the spend meter. An unknown `languages` action and a `--lang` that is not registered are errors (exit 1). `purge-language` also accepts a prefix that is no longer registered but still has rows, so leftover rows of a removed language can be purged. A real system cron can replace WP-Cron: `*/5 * * * * wp translate-sidecar run`.
 
 ## Limitations
 

@@ -57,6 +57,49 @@ final class OperationsTest extends TestCase
         self::assertCount(0, $this->store->rowsFor(1, 'fr'));
     }
 
+    /**
+     * Issue 16: an unknown action or an unregistered language is an error,
+     * not a silent success, while registered languages behave as before.
+     */
+    public function testCliRejectsUnknownActionsAndLanguages(): void
+    {
+        $this->language('fr', ['scripts' => ['Latin'], 'publish' => true, 'index' => true]);
+        $lines = [];
+        $code = null;
+        $cli = new Command($this->plugin, static function (string $l) use (&$lines): void {
+            $lines[] = $l;
+        }, static function (int $c) use (&$code): void {
+            $code = $c;
+        });
+
+        foreach (['validte', 'bogus'] as $action) {
+            $lines = [];
+            self::assertSame(1, $cli->languages([$action]), $action);
+            self::assertSame(1, $code);
+            self::assertSame(['Usage: wp translate-sidecar languages [list|validate]'], $lines);
+        }
+        self::assertSame(0, $cli->languages([]));
+        self::assertSame(0, $cli->languages(['list']));
+        self::assertSame(0, $cli->languages(['validate']));
+
+        $lines = [];
+        self::assertSame(1, $cli->sitemap(['rebuild'], ['lang' => 'zz']));
+        self::assertSame('Error: Unknown language "zz". Registered: fr.', $lines[0]);
+        self::assertSame(0, $this->plugin->sitemapCache->dirtyAt('zz'), 'An unknown language is not marked dirty.');
+        self::assertSame(0, $cli->sitemap(['rebuild'], ['lang' => 'fr']));
+
+        $lines = [];
+        self::assertSame(1, $cli->status([], ['lang' => 'zz']));
+        self::assertStringStartsWith('Error: Unknown language "zz"', $lines[0]);
+        self::assertSame(0, $cli->status([], ['lang' => 'fr']));
+
+        $lines = [];
+        self::assertSame(1, $cli->purge_language(['zz'], ['yes' => true]));
+        self::assertStringStartsWith('Error: Unknown language "zz"', $lines[0]);
+        self::assertSame(0, $cli->purge_language(['fr'], ['yes' => true]));
+        self::assertSame('Purged 0 rows.', end($lines));
+    }
+
     /** Test 79 (case 93). */
     public function testLaterPageAtPrefixIsFlagged(): void
     {
