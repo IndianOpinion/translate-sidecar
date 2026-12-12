@@ -56,7 +56,7 @@ final class Command
      * ## OPTIONS
      *
      * [<action>]
-     * : list (default) or validate.
+     * : list (default) or validate. Anything else is an error.
      *
      * @param list<string> $args
      * @param array<string, string> $assoc
@@ -64,6 +64,11 @@ final class Command
     public function languages(array $args = [], array $assoc = []): int
     {
         $action = $args[0] ?? 'list';
+        if (!in_array($action, ['list', 'validate'], true)) {
+            $this->line('Usage: wp translate-sidecar languages [list|validate]');
+
+            return $this->done(self::ERROR);
+        }
         $bad = 0;
         foreach ($this->plugin->registry->all() as $prefix => $lang) {
             $line = sprintf('%s hreflang=%s locale=%s dir=%s scripts=%s publish=%s index=%s auto=%s', $prefix, $lang->hreflang, $lang->locale, $lang->dir, $lang->noScriptGuard ? 'none' : implode('+', $lang->scripts), $lang->publish ? 'on' : 'off', $lang->index ? 'on' : 'off', $lang->auto ? 'on' : 'off');
@@ -179,7 +184,11 @@ final class Command
      */
     public function status(array $args = [], array $assoc = []): int
     {
-        $data = (new Dashboard($this->plugin))->data(isset($assoc['lang']) ? (string) $assoc['lang'] : null);
+        $lang = isset($assoc['lang']) ? strtolower((string) $assoc['lang']) : null;
+        if ($lang !== null && $this->plugin->registry->get($lang) === null) {
+            return $this->unknownLanguage($lang);
+        }
+        $data = (new Dashboard($this->plugin))->data($lang);
         $this->line((string) wp_json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
 
         return $this->done(self::OK);
@@ -310,7 +319,15 @@ final class Command
 
             return $this->done(self::ERROR);
         }
-        $langs = isset($assoc['lang']) ? [(string) $assoc['lang']] : array_keys($this->plugin->sitemaps->languages());
+        if (isset($assoc['lang'])) {
+            $lang = strtolower((string) $assoc['lang']);
+            if ($this->plugin->registry->get($lang) === null) {
+                return $this->unknownLanguage($lang);
+            }
+            $langs = [$lang];
+        } else {
+            $langs = array_keys($this->plugin->sitemaps->languages());
+        }
         $this->plugin->sitemapCache->markDirty($langs);
         foreach ($langs as $lang) {
             $pages = $this->plugin->sitemaps->maxPages($lang);
@@ -376,11 +393,26 @@ final class Command
 
             return $this->done(self::ERROR);
         }
+        $lang = strtolower($lang);
+        // A language removed from the registry may still have rows, and
+        // purging them is what this command is for, so either is enough.
+        if ($this->plugin->registry->get($lang) === null && !array_key_exists($lang, $this->plugin->store->stateCounts())) {
+            $this->line(sprintf('Error: Unknown language "%s": it is not registered and has no rows. Nothing purged.', $lang));
+
+            return $this->done(self::ERROR);
+        }
         $n = $this->plugin->store->deleteForLang($lang);
         $this->plugin->sitemapCache->markDirty([$lang]);
         $this->line(sprintf('Purged %d rows.', $n));
 
         return $this->done(self::OK);
+    }
+
+    private function unknownLanguage(string $lang): int
+    {
+        $this->line(sprintf('Error: Unknown language "%s". Registered: %s.', $lang, implode(', ', array_keys($this->plugin->registry->all())) ?: 'none'));
+
+        return $this->done(self::ERROR);
     }
 
     private function report(bool|\WP_Error $r, string $ok): int
