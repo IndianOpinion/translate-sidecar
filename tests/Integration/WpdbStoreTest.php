@@ -107,6 +107,29 @@ final class WpdbStoreTest extends TestCase
         self::assertTrue($this->store->lock('tick', 60), 'An expired lock is taken over.');
     }
 
+    /** Issue 21: rows of a user are listed and the user removed from them. */
+    public function testRowsForUserAndAnonymise(): void
+    {
+        $a = $this->row(Row::CANDIDATE);
+        $a->createdBy = 5;
+        $a->note = 'edited by 5';
+        $idA = $this->store->insert($a);
+        $b = $this->row(Row::LIVE, 2);
+        $b->createdBy = 6;
+        $b->approvedBy = 5;
+        $idB = $this->store->insert($b);
+        $c = $this->row(Row::LIVE, 3);
+        $c->createdBy = 6;
+        $c->approvedBy = 6;
+        $idC = $this->store->insert($c);
+        self::assertSame([$idA, $idB], array_map(static fn (Row $r): int => $r->id, $this->store->rowsForUser(5, 0, 10)));
+        self::assertSame(2, $this->store->anonymiseUser(5));
+        self::assertSame([], $this->store->rowsForUser(5, 0, 10));
+        self::assertSame('edited', $this->store->find($idA)?->note);
+        self::assertSame(0, $this->store->find($idB)?->approvedBy);
+        self::assertSame(6, $this->store->find($idC)?->approvedBy);
+    }
+
     public function testJobsAndPruning(): void
     {
         $q = $this->row(Row::QUEUED);

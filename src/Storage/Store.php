@@ -143,6 +143,21 @@ interface Store
 
     public function counterPrune(string $beforeDay): int;
 
+    /**
+     * Rows a user requested or approved, oldest first, for the personal
+     * data exporter.
+     *
+     * @return list<Row>
+     */
+    public function rowsForUser(int $userId, int $offset, int $limit): array;
+
+    /**
+     * Removes a user from every row: `created_by` and `approved_by` become
+     * 0, and the notes the plugin writes with the user id ("edited by N",
+     * "withdrawn by N") lose the id. Returns the number of rows changed.
+     */
+    public function anonymiseUser(int $userId): int;
+
     /** Takes a named lock for at most $ttl seconds. */
     public function lock(string $name, int $ttl): bool;
 

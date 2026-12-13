@@ -180,6 +180,8 @@ Exit codes: 0 ok, 1 error, 2 refused by the cap, the kill switch or the spend me
 
 **What does it send to the provider?** Post text only. No author names, e-mail addresses, comments or user data.
 
+**What personal data does it keep?** The ids of the users who requested, edited or reviewed each translation, and their review notes. It registers a personal data exporter and eraser: export lists those rows, erasure removes the user's id and keeps the rows and text as the editorial record.
+
 **My SEO plugin prints its own canonical.** Use `filters` mode and wire the values from `translate_sidecar_head_values` into its filters, or `rewrite` mode to have them edited in place.
 
 ## Contributing

@@ -871,9 +871,13 @@ an option by default.
 - No `eval`, no shell, no remote code, no `@` suppression.
 - API keys are never printed back on the settings screen; a set key shows
   as set.
-- Personal data exporter and eraser: not needed; the plugin stores no
-  personal data beyond the approving user id, which follows the user's
-  own lifecycle.
+- Personal data exporter and eraser: the rows store the id of the user
+  who requested or edited a translation and of the user who reviewed it,
+  and the plugin's own notes ("edited by N", "withdrawn by N"). The
+  exporter lists the rows a user requested or reviewed, with the review
+  note for rows they reviewed. The eraser removes the user's id from the
+  rows and those notes; the rows, the translated text and reviewer reasons
+  are kept as the site's editorial record, and the eraser says so.
 
 ## 9. Performance budget
 

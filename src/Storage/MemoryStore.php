@@ -368,6 +368,44 @@ final class MemoryStore implements Store
         return $n;
     }
 
+    public function rowsForUser(int $userId, int $offset, int $limit): array
+    {
+        $this->queries++;
+        $rows = $this->select(static fn (array $r): bool => $userId > 0 && ((int) $r['created_by'] === $userId || (int) $r['approved_by'] === $userId), false);
+
+        return array_slice($rows, $offset, $limit);
+    }
+
+    public function anonymiseUser(int $userId): int
+    {
+        $this->guardWrite();
+        $this->queries++;
+        if ($userId <= 0) {
+            return 0;
+        }
+        $n = 0;
+        foreach ($this->rows as $id => $r) {
+            $next = $r;
+            if ((int) $r['created_by'] === $userId) {
+                $next['created_by'] = 0;
+            }
+            if ((int) $r['approved_by'] === $userId) {
+                $next['approved_by'] = 0;
+            }
+            foreach (['edited', 'withdrawn'] as $verb) {
+                if ((string) $r['note'] === $verb . ' by ' . $userId) {
+                    $next['note'] = $verb;
+                }
+            }
+            if ($next !== $r) {
+                $this->rows[$id] = $next;
+                $n++;
+            }
+        }
+
+        return $n;
+    }
+
     public function lock(string $name, int $ttl): bool
     {
         $now = $this->clock !== null ? (int) ($this->clock)() : time();
