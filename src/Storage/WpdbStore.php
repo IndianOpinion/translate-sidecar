@@ -400,6 +400,45 @@ final class WpdbStore implements Store
         return (int) $this->wpdb->query($this->prepare("DELETE FROM {$this->counters} WHERE day < %s", [$beforeDay]));
     }
 
+    public function rowsForUser(int $userId, int $offset, int $limit): array
+    {
+        if ($userId <= 0) {
+            return [];
+        }
+
+        return $this->rowsQuery(
+            "SELECT * FROM {$this->rows} WHERE created_by = %d OR approved_by = %d ORDER BY id ASC LIMIT %d OFFSET %d",
+            [$userId, $userId, $limit, $offset]
+        );
+    }
+
+    public function anonymiseUser(int $userId): int
+    {
+        $this->guardWrite();
+        if ($userId <= 0) {
+            return 0;
+        }
+        $this->queries++;
+        $ids = $this->wpdb->get_col($this->prepare(
+            "SELECT id FROM {$this->rows} WHERE created_by = %d OR approved_by = %d OR note IN (%s, %s)",
+            [$userId, $userId, 'edited by ' . $userId, 'withdrawn by ' . $userId]
+        ));
+        $statements = [
+            ["UPDATE {$this->rows} SET created_by = 0 WHERE created_by = %d", [$userId]],
+            ["UPDATE {$this->rows} SET approved_by = 0 WHERE approved_by = %d", [$userId]],
+            ["UPDATE {$this->rows} SET note = %s WHERE note = %s", ['edited', 'edited by ' . $userId]],
+            ["UPDATE {$this->rows} SET note = %s WHERE note = %s", ['withdrawn', 'withdrawn by ' . $userId]],
+        ];
+        foreach ($statements as [$sql, $args]) {
+            $this->queries++;
+            if ($this->wpdb->query($this->prepare($sql, $args)) === false) {
+                $this->fail('anonymising a user');
+            }
+        }
+
+        return is_array($ids) ? count($ids) : 0;
+    }
+
     /**
      * Named lock stored as a non-autoloaded option row. Taking it is an
      * INSERT IGNORE on the unique option name; an expired lock is taken over

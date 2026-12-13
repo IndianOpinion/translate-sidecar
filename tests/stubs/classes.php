@@ -176,3 +176,9 @@ final class FakeWpdb
         return addcslashes($s, '_%\\');
     }
 }
+
+final class WP_User
+{
+    public int $ID = 0;
+    public string $user_email = '';
+}

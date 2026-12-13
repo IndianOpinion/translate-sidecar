@@ -132,6 +132,7 @@ final class Plugin
             (new Admin($this))->register();
         }
         (new SiteHealth($this))->register();
+        (new Privacy($this->store))->register();
         add_action('rest_api_init', [new Controller($this), 'register']);
         if (defined('WP_CLI') && constant('WP_CLI') && class_exists('WP_CLI')) {
             \WP_CLI::add_command('translate-sidecar', new Command($this));

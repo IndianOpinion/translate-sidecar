@@ -456,6 +456,21 @@ function current_user_can(string $cap, mixed ...$args): bool
     return in_array($cap, WpStub::$caps[WpStub::$currentUser] ?? [], true);
 }
 
+function get_user_by(string $field, mixed $value): WP_User|false
+{
+    foreach (WpStub::$users as $id => $email) {
+        if ($field === 'email' && $email === $value) {
+            $user = new WP_User();
+            $user->ID = $id;
+            $user->user_email = $email;
+
+            return $user;
+        }
+    }
+
+    return false;
+}
+
 function get_current_user_id(): int
 {
     return WpStub::$currentUser;
