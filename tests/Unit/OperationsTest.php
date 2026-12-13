@@ -91,6 +91,31 @@ final class OperationsTest extends TestCase
         self::assertFalse($this->plugin->settings->isEnabled());
     }
 
+    /**
+     * Issue 23: deleting a site drops this plugin's tables for that site
+     * through core's `wpmu_drop_tables`, and only that site's.
+     */
+    public function testSiteDeletionDropsThePluginTablesOfThatSite(): void
+    {
+        global $wpdb;
+        $wpdb = new \FakeWpdb();
+        \WpStub::$multisite = true;
+        $this->plugin->boot();
+        $tables = apply_filters('wpmu_drop_tables', ['wp_3_posts', 'wp_3_options'], 3);
+        self::assertSame([
+            'wp_3_posts',
+            'wp_3_options',
+            'wp_3_translate_sidecar_rows',
+            'wp_3_translate_sidecar_memory',
+            'wp_3_translate_sidecar_counters',
+        ], $tables);
+        foreach ($tables as $table) {
+            self::assertStringStartsWith('wp_3_', $table, 'Nothing of another site.');
+        }
+        self::assertSame($tables, Plugin::dropSiteTables($tables, 3), 'No duplicates when the filter runs twice.');
+        self::assertSame('not-an-array', Plugin::dropSiteTables('not-an-array', 3));
+    }
+
     /** Test 84 (section 6). */
     public function testUninstallOnEverySite(): void
     {

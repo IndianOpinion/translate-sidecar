@@ -163,6 +163,7 @@ Exit codes: 0 ok, 1 error, 2 refused by the cap, the kill switch or the spend me
 - Only post text is translated: title, body, excerpt, alt text and the SEO title and description you feed in. Menus, widgets, terms, archives, feeds and theme strings stay in the site language.
 - Translations live at the original slug under the prefix. No translated slugs.
 - The language home (`/xx/`) redirects to the site home in 0.1.0.
+- On multisite, a deleted site's tables are dropped only when the plugin is loaded during the deletion (network-active, or active on the site doing the deleting). Tables left by sites deleted before this fix, or while the plugin was off, are not found by uninstall; drop `wp_<id>_translate_sidecar_*` by hand.
 - Classic `[caption]` text is translated; the text inside any other shortcode is not.
 - With core sitemaps on, an empty language is answered by core, which sends 404 for an empty page.
 - When the original is deleted permanently its rows go with it, so its translation URLs answer 404, not 410.

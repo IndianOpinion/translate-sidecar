@@ -117,6 +117,11 @@ final class FakeWpdb
     public array $indexes = [];
     public bool $refuseAlter = false;
 
+    public function get_blog_prefix(int $siteId = 0): string
+    {
+        return $siteId > 1 ? 'wp_' . $siteId . '_' : 'wp_';
+    }
+
     public function get_charset_collate(): string
     {
         return 'DEFAULT CHARSET=utf8mb4';

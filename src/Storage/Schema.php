@@ -31,12 +31,21 @@ final class Schema
      */
     public function tables(): array
     {
-        $p = (string) $this->wpdb->prefix;
+        return self::tablesFor((string) $this->wpdb->prefix);
+    }
 
+    /**
+     * The plugin's table names for a table prefix, for example a subsite's
+     * `wp_3_`.
+     *
+     * @return array{rows:string, memory:string, counters:string}
+     */
+    public static function tablesFor(string $prefix): array
+    {
         return [
-            'rows' => $p . 'translate_sidecar_rows',
-            'memory' => $p . 'translate_sidecar_memory',
-            'counters' => $p . 'translate_sidecar_counters',
+            'rows' => $prefix . 'translate_sidecar_rows',
+            'memory' => $prefix . 'translate_sidecar_memory',
+            'counters' => $prefix . 'translate_sidecar_counters',
         ];
     }
 
