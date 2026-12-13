@@ -79,6 +79,9 @@ Everything lives on the settings screen (`manage_options`). Constants override s
 | Maximum segments per job | 200 | Longer posts are refused `too_long`, so one post cannot eat the cap |
 | Source characters per call | 6000 | Segments are grouped up to this size; a bigger segment goes alone |
 | Adapter | none | `manual`, `llm-json`, `caller`, or any adapter added by filter |
+
+On save, a field that fails its check (a source language that is not a BCP 47 tag, a post type that is not registered, an adapter name with other characters, minimum words above 10,000, a tick interval outside 60 to 86,400 seconds, markup in a do-not-translate term) keeps its old value and is named in an error notice; the other fields are saved.
+
 | Daily call cap | 100 | Counted before each call; `0` means no calls; `TRANSLATE_SIDECAR_DAILY_CAP` overrides |
 | Daily character cap | off | Optional second cap |
 | Kill switch | off | Stops every call; also `TRANSLATE_SIDECAR_DISABLED`, and a network option on multisite |
@@ -92,12 +95,12 @@ Everything lives on the settings screen (`manage_options`). Constants override s
 | `head_mode` | detect | `core`, `filters` or `rewrite`; detect picks `filters` when another plugin prints a canonical |
 | Sitemap URLs per file | 2000 | Hard ceiling 50,000 |
 | `sitemap_alternates` | off | `xhtml:link` alternates in sitemap entries |
-| Tick | 5 min, 5 jobs, 50 s | Interval, jobs per tick, time budget |
+| Tick | 5 min, 5 jobs, 50 s | Interval (60 s to 1 day, also clamped when the schedule is registered), jobs per tick, time budget |
 | `use_queue` | off | Hand jobs to `gen-queue` when it is present |
 | Retention | 30 days | Failed and rejected rows; withdrawn rows are kept for their 410 |
 | Prior versions | 3 | Kept for rollback |
 | Self-approval | on | Also `translate_sidecar_allow_self_approval` |
-| Do-not-translate terms | none | Names and brands the model must keep |
+| Do-not-translate terms | none | Names and brands the model must keep; plain text, no `<` or `>` |
 
 API keys never live in an option. The `llm-json` adapter reads these constants, or environment variables of the same name:
 

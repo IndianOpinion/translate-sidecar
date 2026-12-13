@@ -506,6 +506,11 @@ function sanitize_title(string $s): string
     return strtolower((string) preg_replace('/[^a-z0-9-]+/i', '-', $s));
 }
 
+function post_type_exists(string $type): bool
+{
+    return in_array($type, WpStub::$postTypes, true);
+}
+
 function sanitize_key(string $s): string
 {
     return strtolower((string) preg_replace('/[^a-z0-9_-]/i', '', $s));
