@@ -67,8 +67,11 @@ final class Actions
                         $values[$key] = false;
                     }
                 }
-                $p->settings->save($values);
+                $errors = $p->settings->save($values);
                 $p->registry->scheduleFlush();
+                if ($errors !== []) {
+                    return ['ok' => false, 'message' => 'Other settings saved. ' . implode(' ', $errors)];
+                }
 
                 return ['ok' => true, 'message' => 'Settings saved.'];
             case 'save_language':

@@ -57,6 +57,55 @@ final class OperationsTest extends TestCase
         self::assertCount(0, $this->store->rowsFor(1, 'fr'));
     }
 
+    /**
+     * Issue 17: a field that fails validation keeps its old value and is
+     * named in an error notice; markup is never stored; numbers are bounded.
+     */
+    public function testSettingsSaveRefusesMalformedFieldsAndKeepsOldValues(): void
+    {
+        \WpStub::$currentUser = 1;
+        $actions = new Actions($this->plugin);
+        $before = $this->plugin->settings->all();
+        $r = $actions->handle('save_settings', [
+            '_wpnonce' => wp_create_nonce('translate_sidecar_save_settings'),
+            'settings' => [
+                'source_lang' => '"><svg onload=alert(1)>',
+                'adapter' => "<script>alert('x')</script>",
+                'post_types' => "<script>alert('x')</script>",
+                'do_not_translate' => "<script>alert('x')</script>",
+                'min_words' => '999999999999',
+                'tick_interval' => '99999999',
+                'daily_cap' => '7',
+            ],
+        ]);
+        self::assertFalse($r['ok']);
+        foreach (['Source language', 'Adapter', 'Post types', 'Do-not-translate', 'Minimum words', 'Tick interval'] as $field) {
+            self::assertStringContainsString($field, $r['message']);
+        }
+        $after = $this->plugin->settings->all();
+        foreach (['source_lang', 'adapter', 'post_types', 'do_not_translate', 'min_words', 'tick_interval'] as $key) {
+            self::assertSame($before[$key], $after[$key], $key . ' kept its old value');
+        }
+        self::assertSame(7, $after['daily_cap'], 'A valid field in the same save is stored.');
+
+        $r = $actions->handle('save_settings', [
+            '_wpnonce' => wp_create_nonce('translate_sidecar_save_settings'),
+            'settings' => ['source_lang' => 'en-GB', 'post_types' => 'post, page', 'min_words' => '200', 'tick_interval' => '600', 'do_not_translate' => "Acme\nWidgetCo", 'adapter' => 'llm-json'],
+        ]);
+        self::assertSame(['ok' => true, 'message' => 'Settings saved.'], $r);
+        self::assertSame(['post', 'page'], $this->plugin->settings->get('post_types'));
+        self::assertSame(600, $this->plugin->settings->int('tick_interval'));
+
+        // Values that reached the option some other way are bounded on read.
+        update_option(Settings::OPTION, array_merge($this->plugin->settings->all(), ['tick_interval' => 0, 'source_lang' => '<bad>']));
+        $this->plugin->settings->reset();
+        self::assertSame(60, $this->plugin->cronSchedules([])['translate_sidecar_tick']['interval']);
+        update_option(Settings::OPTION, array_merge($this->plugin->settings->all(), ['tick_interval' => 99999999]));
+        $this->plugin->settings->reset();
+        self::assertSame(86400, $this->plugin->cronSchedules([])['translate_sidecar_tick']['interval']);
+        self::assertNotSame('<bad>', $this->plugin->settings->sourceLanguage());
+    }
+
     /** Test 79 (case 93). */
     public function testLaterPageAtPrefixIsFlagged(): void
     {

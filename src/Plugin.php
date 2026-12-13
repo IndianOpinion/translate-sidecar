@@ -203,7 +203,7 @@ final class Plugin
         if (!is_array($schedules)) {
             return $schedules;
         }
-        $interval = $this->settings->int('tick_interval');
+        $interval = Settings::tickInterval($this->settings->int('tick_interval'));
         $schedules['translate_sidecar_tick'] = ['interval' => $interval, 'display' => sprintf('Every %d seconds (translate-sidecar)', $interval)];
 
         return $schedules;

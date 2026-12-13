@@ -25,6 +25,8 @@ final class WpStub
     /** @var array<string, mixed> */
     public static array $transients = [];
     public static int $currentUser = 0;
+    /** @var list<string> */
+    public static array $postTypes = ['post', 'page', 'attachment'];
     /** @var array<int, list<string>> user id to capabilities */
     public static array $caps = [];
     public static bool $multisite = false;
@@ -69,6 +71,7 @@ final class WpStub
         self::$meta = [];
         self::$transients = [];
         self::$currentUser = 0;
+        self::$postTypes = ['post', 'page', 'attachment'];
         self::$caps = [];
         self::$multisite = false;
         self::$blogId = 1;
