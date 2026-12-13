@@ -146,6 +146,10 @@ interface Store
     /** Takes a named lock for at most $ttl seconds. */
     public function lock(string $name, int $ttl): bool;
 
+    /**
+     * Releases a lock this store took. A lock taken over by another holder
+     * after this one's expired is left alone.
+     */
     public function unlock(string $name): void;
 
     /** Number of queries run so far, for the performance budget. */
