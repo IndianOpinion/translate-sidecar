@@ -180,6 +180,46 @@ final class SitemapTest extends TestCase
         self::assertCount(1, $this->store->rowsFor(1, 'fr', [Row::LIVE]));
     }
 
+    /**
+     * Issue 22: adding a password to a published post (or removing it, or
+     * changing the slug) marks the language sitemap dirty, so the next
+     * fetch drops (or brings back, or moves) the translation URL.
+     */
+    public function testPasswordAndSlugChangesRefreshTheSitemap(): void
+    {
+        $this->plugin->lifecycle->register();
+        $post = $this->post(1);
+        $this->live(1, 'fr');
+        $url = '<loc>https://example.test/fr/council-approves-budget-1/</loc>';
+        $this->clock->advance(5);
+        self::assertStringContainsString($url, $this->plugin->sitemaps->response('fr:1')['body'], 'Cached fresh after the approval.');
+
+        $before = clone $post;
+        $post->post_password = 'secret';
+        $this->clock->advance(5);
+        do_action('post_updated', 1, $post, $before);
+        self::assertStringNotContainsString($url, $this->plugin->sitemaps->response('fr:1')['body'], 'Password added: URL gone.');
+
+        $before = clone $post;
+        $post->post_password = '';
+        $this->clock->advance(5);
+        do_action('post_updated', 1, $post, $before);
+        self::assertStringContainsString($url, $this->plugin->sitemaps->response('fr:1')['body'], 'Password removed: URL back.');
+
+        $before = clone $post;
+        $post->post_name = 'council-budget-renamed';
+        $this->clock->advance(5);
+        do_action('post_updated', 1, $post, $before);
+        $body = $this->plugin->sitemaps->response('fr:1')['body'];
+        self::assertStringNotContainsString($url, $body, 'Slug changed: old URL gone.');
+        self::assertStringContainsString('<loc>https://example.test/fr/council-budget-renamed/</loc>', $body);
+
+        $dirty = $this->plugin->sitemapCache->dirtyAt('fr');
+        $this->clock->advance(5);
+        do_action('post_updated', 1, $post, clone $post);
+        self::assertSame($dirty, $this->plugin->sitemapCache->dirtyAt('fr'), 'An unchanged update marks nothing.');
+    }
+
     public function testBuildFailureAnswers503AndLeavesTheIndex(): void
     {
         \WpStub::$sitemapsEnabled = false;
