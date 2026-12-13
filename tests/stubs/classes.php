@@ -108,6 +108,7 @@ final class FakeWpdb
     public string $prefix = 'wp_';
     public string $options = 'wp_options';
     public string $postmeta = 'wp_postmeta';
+    public string $sitemeta = 'wp_sitemeta';
     public string $last_error = '';
     /** @var list<string> */
     public array $queries = [];

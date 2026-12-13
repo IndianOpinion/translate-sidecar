@@ -133,6 +133,8 @@ Filters: `translate_sidecar_languages`, `_post_types`, `_is_eligible`, `_source_
 
 REST, under `translate-sidecar/v1`: `GET /posts/{id}/translations` (public, routed only), `POST /posts/{id}/translations`, `GET /rows/{id}`, `POST /rows/{id}/approve|reject|withdraw|rollback`.
 
+The client built from these constants keeps llm-json-php's cooldown, failure and credit-hold state in transients (site transients on multisite) under its own key prefix, `translate_sidecar_llm`, so another plugin using the library's default `llmjson` prefix with the same key and model does not share it; uninstall deletes those entries. A client you hand over through `translate_sidecar_llm_client` keeps the options you gave it.
+
 The `llm-json` adapter maps llm-json-php's failures onto the plugin's: an exhausted credit pauses calls until the next day, a truncated reply fails `truncated`, a reply that is not the JSON shape fails `bad_shape`, a refusal or a bad key fails at once, and rate limits, server errors and timeouts retry on the backoff schedule.
 
 For sites without llm-json-php, a model caller has the signature `fn(string $system, string $user, array $jsonSchema, array $meta): array` and returns the decoded JSON. Throw `TranslatorException` (`fromHttpStatus()` maps 429 and 5xx to retry and 402 to a credit pause).
