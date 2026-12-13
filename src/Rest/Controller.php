@@ -40,18 +40,42 @@ final class Controller
                 ],
             ],
         ]);
+        $id = ['type' => 'integer', 'required' => true];
         register_rest_route(self::NS, '/rows/(?P<id>\d+)', [
             'methods' => 'GET',
             'callback' => [$this, 'row'],
             'permission_callback' => fn (): bool => Plugin::can('review'),
+            'args' => ['id' => $id],
         ]);
         foreach (['approve', 'reject', 'withdraw', 'rollback'] as $verb) {
             register_rest_route(self::NS, '/rows/(?P<id>\d+)/' . $verb, [
                 'methods' => 'POST',
                 'callback' => fn ($request) => $this->change($verb, $request),
                 'permission_callback' => fn (): bool => Plugin::can('review'),
+                'args' => self::rowArgs($verb) + ['id' => $id],
             ]);
         }
+    }
+
+    /**
+     * Typed arguments of a row action, so core answers 400
+     * `rest_invalid_param` for a wrong type and hands the handler real
+     * booleans and strings.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public static function rowArgs(string $verb): array
+    {
+        return match ($verb) {
+            'approve' => [
+                'with_warnings' => ['type' => 'boolean', 'default' => false],
+                'reason' => ['type' => 'string', 'default' => ''],
+            ],
+            'reject' => [
+                'reason' => ['type' => 'string', 'default' => ''],
+            ],
+            default => [],
+        };
     }
 
     /**
@@ -131,12 +155,23 @@ final class Controller
             }
             $result = $review->rollback($row->postId, $row->lang, $user);
         } else {
+            // Checked again here so a request that reaches the handler
+            // without core's argument validation (a filter, a direct call)
+            // cannot turn the string "false" into true.
+            $withWarnings = $verb === 'approve' ? self::boolParam($request, 'with_warnings') : false;
+            $reason = $verb !== 'withdraw' ? self::stringParam($request, 'reason') : '';
+            if ($withWarnings === null) {
+                return self::invalid('with_warnings', 'boolean');
+            }
+            if ($reason === null) {
+                return self::invalid('reason', 'string');
+            }
             $result = match ($verb) {
                 'approve' => $review->approve($id, $user, [
-                    'with_warnings' => (bool) self::param($request, 'with_warnings'),
-                    'reason' => (string) self::param($request, 'reason'),
+                    'with_warnings' => $withWarnings,
+                    'reason' => $reason,
                 ]),
-                'reject' => $review->reject($id, $user, (string) self::param($request, 'reason')),
+                'reject' => $review->reject($id, $user, $reason),
                 default => $review->withdraw($id, $user),
             };
         }
@@ -148,6 +183,42 @@ final class Controller
         $row = $this->plugin->store->find($id);
 
         return ['ok' => true, 'state' => $row !== null ? $row->state : Row::LIVE];
+    }
+
+    /**
+     * A boolean parameter: absent is false; true, false, 1, 0 and their
+     * string forms are accepted; anything else is null (invalid).
+     */
+    private static function boolParam(mixed $request, string $key): ?bool
+    {
+        $v = self::param($request, $key);
+        if ($v === null || is_bool($v)) {
+            return (bool) $v;
+        }
+        if (is_int($v) || is_string($v)) {
+            return filter_var($v, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+        }
+
+        return null;
+    }
+
+    /**
+     * A string parameter: absent is empty; a scalar other than a string is
+     * cast; an array or object is null (invalid).
+     */
+    private static function stringParam(mixed $request, string $key): ?string
+    {
+        $v = self::param($request, $key);
+        if ($v === null) {
+            return '';
+        }
+
+        return is_scalar($v) ? (string) $v : null;
+    }
+
+    private static function invalid(string $key, string $type): \WP_Error
+    {
+        return new \WP_Error('rest_invalid_param', sprintf('Invalid parameter: %s must be a %s.', $key, $type), ['status' => 400, 'params' => [$key => $type]]);
     }
 
     private static function param(mixed $request, string $key): mixed

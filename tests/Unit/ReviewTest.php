@@ -20,6 +20,44 @@ final class ReviewTest extends TestCase
         $this->post(1);
     }
 
+    /**
+     * Issue 19: the row routes declare typed arguments, and the handler
+     * itself refuses a string "false" as true and an array reason, so a
+     * guard-warned candidate keeps its confirmation gate.
+     */
+    public function testRestRowRoutesTypeTheirArguments(): void
+    {
+        $routes = [];
+        $GLOBALS['__routes'] = &$routes;
+        (new \IndianOpinion\TranslateSidecar\Rest\Controller($this->plugin))->register();
+        $approve = $routes['/rows/(?P<id>\\d+)/approve'];
+        self::assertSame('boolean', $approve['args']['with_warnings']['type']);
+        self::assertSame('string', $approve['args']['reason']['type']);
+        self::assertSame('string', $routes['/rows/(?P<id>\\d+)/reject']['args']['reason']['type']);
+        self::assertSame('integer', $routes['/rows/(?P<id>\\d+)']['args']['id']['type']);
+        unset($GLOBALS['__routes']);
+
+        $id = $this->plugin->review->saveManual(1, 'fr', ['title' => 'Le conseil approuve le budget'], 2);
+        self::assertIsInt($id);
+        self::assertNotSame([], $this->store->find($id)?->guardReport['warnings']);
+        \WpStub::$currentUser = 2;
+        $call = static fn (array $params): mixed => ($approve['callback'])($params);
+
+        $r = $call(['id' => $id, 'with_warnings' => 'false', 'reason' => 'looks fine']);
+        self::assertInstanceOf(\WP_Error::class, $r);
+        self::assertSame('needs_confirmation', $r->get_error_code(), '"false" is false: the gate holds.');
+        self::assertSame(Row::CANDIDATE, $this->store->find($id)?->state);
+
+        $r = $call(['id' => $id, 'with_warnings' => 'maybe', 'reason' => 'x']);
+        self::assertSame('rest_invalid_param', $r instanceof \WP_Error ? $r->get_error_code() : '');
+        $r = $call(['id' => $id, 'with_warnings' => true, 'reason' => ['x']]);
+        self::assertSame('rest_invalid_param', $r instanceof \WP_Error ? $r->get_error_code() : '');
+        self::assertSame(Row::CANDIDATE, $this->store->find($id)?->state, 'Nothing stored for an invalid request.');
+
+        $r = $call(['id' => $id, 'with_warnings' => 'true', 'reason' => 'Names only']);
+        self::assertSame(['ok' => true, 'state' => Row::LIVE], $r);
+    }
+
     /** Test 48 (cases 53, 61). */
     public function testHumanEditWithWarningsNeedsTickBoxAndReason(): void
     {
