@@ -91,6 +91,47 @@ final class OperationsTest extends TestCase
         self::assertFalse($this->plugin->settings->isEnabled());
     }
 
+    /**
+     * Issue 20: network deactivation clears the recurring events on every
+     * site, not only on the site the hook runs in.
+     */
+    public function testNetworkDeactivationClearsCronOnEverySite(): void
+    {
+        \WpStub::$multisite = true;
+        $this->plugin->ensureSchedules();
+        foreach ([2, 3] as $site) {
+            switch_to_blog($site);
+            $this->plugin->ensureSchedules();
+            update_option('rewrite_rules', ['^fr/(.+?)/?$' => 'index.php']);
+            restore_current_blog();
+        }
+        switch_to_blog(2);
+        self::assertNotFalse(wp_next_scheduled(Plugin::TICK_HOOK), 'Scheduled on site 2 before.');
+        restore_current_blog();
+
+        Plugin::deactivate(true);
+
+        foreach ([1, 2, 3] as $site) {
+            switch_to_blog($site);
+            self::assertFalse(wp_next_scheduled(Plugin::TICK_HOOK), 'tick on site ' . $site);
+            self::assertFalse(wp_next_scheduled(Plugin::DAILY_HOOK), 'daily on site ' . $site);
+            if ($site !== 1) {
+                self::assertFalse(get_option('rewrite_rules', false), 'rules rebuilt on site ' . $site);
+            }
+            restore_current_blog();
+        }
+        self::assertSame(1, get_current_blog_id());
+    }
+
+    /** Single-site deactivation is unchanged. */
+    public function testDeactivationClearsCronOnTheCurrentSite(): void
+    {
+        $this->plugin->ensureSchedules();
+        Plugin::deactivate();
+        self::assertFalse(wp_next_scheduled(Plugin::TICK_HOOK));
+        self::assertFalse(wp_next_scheduled(Plugin::DAILY_HOOK));
+    }
+
     /** Test 84 (section 6). */
     public function testUninstallOnEverySite(): void
     {
