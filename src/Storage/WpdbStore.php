@@ -10,6 +10,8 @@ namespace IndianOpinion\TranslateSidecar\Storage;
 final class WpdbStore implements Store
 {
     private int $queries = 0;
+    /** @var array<string, string> lock name to the value this store wrote */
+    private array $held = [];
     private string $rows;
     private string $memory;
     private string $counters;
@@ -403,40 +405,68 @@ final class WpdbStore implements Store
     /**
      * Named lock stored as a non-autoloaded option row. Taking it is an
      * INSERT IGNORE on the unique option name; an expired lock is taken over
-     * with a compare-and-set update.
+     * with a compare-and-set update. The value is `<expiry>:<token>`, with a
+     * random token per acquisition, so a holder that overran and was taken
+     * over cannot release the new holder's lock.
      */
     public function lock(string $name, int $ttl): bool
     {
-        $option = 'translate_sidecar_lock_' . $name;
+        $option = self::lockOption($name);
         $now = time();
+        $value = ($now + $ttl) . ':' . bin2hex(random_bytes(8));
         $table = (string) $this->wpdb->options;
         $this->queries++;
         $inserted = $this->wpdb->query($this->prepare(
             "INSERT IGNORE INTO {$table} (option_name, option_value, autoload) VALUES (%s, %s, 'no')",
-            [$option, (string) ($now + $ttl)]
+            [$option, $value]
         ));
         if ((int) $inserted === 1) {
+            $this->held[$name] = $value;
+
             return true;
         }
         $this->queries++;
         $current = $this->wpdb->get_var($this->prepare("SELECT option_value FROM {$table} WHERE option_name = %s", [$option]));
+        // A value from 0.1.0 is a bare expiry; the cast reads the expiry of both forms.
         if ($current !== null && (int) $current > $now) {
             return false;
         }
         $this->queries++;
         $taken = $this->wpdb->query($this->prepare(
             "UPDATE {$table} SET option_value = %s WHERE option_name = %s AND option_value = %s",
-            [(string) ($now + $ttl), $option, (string) $current]
+            [$value, $option, (string) $current]
         ));
+        if ((int) $taken !== 1) {
+            return false;
+        }
+        $this->held[$name] = $value;
 
-        return (int) $taken === 1;
+        return true;
     }
 
+    /**
+     * Releases a lock this store took. The delete is conditional on the
+     * value this store wrote: if another process has taken the lock over
+     * since, its row is left alone.
+     */
     public function unlock(string $name): void
     {
+        if (!isset($this->held[$name])) {
+            return;
+        }
+        $value = $this->held[$name];
+        unset($this->held[$name]);
         $this->queries++;
         $table = (string) $this->wpdb->options;
-        $this->wpdb->query($this->prepare("DELETE FROM {$table} WHERE option_name = %s", ['translate_sidecar_lock_' . $name]));
+        $this->wpdb->query($this->prepare(
+            "DELETE FROM {$table} WHERE option_name = %s AND option_value = %s",
+            [self::lockOption($name), $value]
+        ));
+    }
+
+    private static function lockOption(string $name): string
+    {
+        return 'translate_sidecar_lock_' . $name;
     }
 
     public function queryCount(): int

@@ -107,6 +107,20 @@ final class WpdbStoreTest extends TestCase
         self::assertTrue($this->store->lock('tick', 60), 'An expired lock is taken over.');
     }
 
+    /** Issue 24: an overrun holder's release leaves the takeover holder's row. */
+    public function testLockReleaseIsOwnerChecked(): void
+    {
+        $a = new WpdbStore($this->wpdb, $this->schema);
+        $b = new WpdbStore($this->wpdb, $this->schema);
+        $c = new WpdbStore($this->wpdb, $this->schema);
+        self::assertTrue($a->lock('row_1_fr', -1), 'A holds an already expired lock.');
+        self::assertTrue($b->lock('row_1_fr', 60), 'B takes it over.');
+        $a->unlock('row_1_fr');
+        self::assertFalse($c->lock('row_1_fr', 60), "C is refused: B's row survived A's release.");
+        $b->unlock('row_1_fr');
+        self::assertTrue($c->lock('row_1_fr', 60));
+    }
+
     public function testJobsAndPruning(): void
     {
         $q = $this->row(Row::QUEUED);
