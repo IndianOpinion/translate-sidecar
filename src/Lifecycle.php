@@ -97,6 +97,12 @@ final class Lifecycle
             if ($stale) {
                 $this->purger->purge((int) $after->ID, 'source_changed', array_keys($live));
                 $this->autoQueue($after, true);
+            } elseif ((string) $after->post_password !== (string) $before->post_password || (string) $after->post_name !== (string) $before->post_name) {
+                // A password added or removed changes whether the translations
+                // route, and a new slug changes their URLs. Neither touches the
+                // status or the hashed fields, so the sitemaps and caches are
+                // marked here (case 90).
+                $this->purger->purge((int) $after->ID, 'visibility_changed', array_keys($live));
             }
         } catch (\Throwable $e) {
             Log::error('post_updated', $e);
