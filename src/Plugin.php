@@ -121,6 +121,7 @@ final class Plugin
         add_action('translate_sidecar_run_job', [$this, 'onRunJob']);
         add_filter('robots_txt', [$this->sitemaps, 'robotsTxt'], 20, 2);
         add_action('wp_sitemaps_init', [$this, 'onSitemapsInit']);
+        add_filter('wpmu_drop_tables', [self::class, 'dropSiteTables'], 10, 2);
         add_action('switch_blog', static function (): void {
             self::setInstance(null);
         });
@@ -264,6 +265,28 @@ final class Plugin
             return;
         }
         self::activateSite();
+    }
+
+    /**
+     * The `wpmu_drop_tables` filter: when a site is deleted, core drops the
+     * tables in this list, so the plugin adds its own tables for that site.
+     * Without it they outlived the site and a later uninstall, which only
+     * visits sites that still exist.
+     */
+    public static function dropSiteTables(mixed $tables, mixed $siteId = 0): mixed
+    {
+        global $wpdb;
+        if (!is_array($tables) || !is_object($wpdb) || !method_exists($wpdb, 'get_blog_prefix')) {
+            return $tables;
+        }
+        $prefix = (string) $wpdb->get_blog_prefix((int) $siteId);
+        foreach (Schema::tablesFor($prefix) as $table) {
+            if (!in_array($table, $tables, true)) {
+                $tables[] = $table;
+            }
+        }
+
+        return $tables;
     }
 
     public static function deactivate(): void
