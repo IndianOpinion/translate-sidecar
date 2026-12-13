@@ -153,10 +153,13 @@ function get_current_blog_id(): int
 function switch_to_blog(int $id): bool
 {
     WpStub::$blogs[WpStub::$blogId]['options'] = WpStub::$options;
+    // Cron lives in each site's options table, so it is per site too.
+    WpStub::$blogs[WpStub::$blogId]['scheduled'] = WpStub::$scheduled;
     WpStub::$blogs[WpStub::$blogId]['prev'] = WpStub::$blogId;
     $prev = WpStub::$blogId;
     WpStub::$blogId = $id;
     WpStub::$options = WpStub::$blogs[$id]['options'] ?? ['permalink_structure' => '/%postname%/'];
+    WpStub::$scheduled = WpStub::$blogs[$id]['scheduled'] ?? [];
     WpStub::$blogs[$id]['back'] = $prev;
     do_action('switch_blog', $id, $prev);
 

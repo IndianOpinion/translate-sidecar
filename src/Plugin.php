@@ -266,11 +266,36 @@ final class Plugin
         self::activateSite();
     }
 
-    public static function deactivate(): void
+    /**
+     * Deactivation hook. WordPress passes true when the plugin is
+     * deactivated for the whole network; cron events live in each site's
+     * options, so then every site is cleared, not only the current one.
+     */
+    public static function deactivate(mixed $networkWide = false): void
+    {
+        if (is_multisite() && $networkWide && function_exists('get_sites')) {
+            $current = (int) get_current_blog_id();
+            foreach (get_sites(['fields' => 'ids', 'number' => 0]) as $siteId) {
+                if ((int) $siteId === $current) {
+                    continue;
+                }
+                switch_to_blog((int) $siteId);
+                self::clearSchedules();
+                // flush_rewrite_rules() is unreliable after switch_to_blog();
+                // dropping the stored rules makes the site rebuild them,
+                // without this plugin's, on its next request.
+                delete_option('rewrite_rules');
+                restore_current_blog();
+            }
+        }
+        self::clearSchedules();
+        flush_rewrite_rules(false);
+    }
+
+    private static function clearSchedules(): void
     {
         wp_clear_scheduled_hook(self::TICK_HOOK);
         wp_clear_scheduled_hook(self::DAILY_HOOK);
-        flush_rewrite_rules(false);
     }
 
     /**
