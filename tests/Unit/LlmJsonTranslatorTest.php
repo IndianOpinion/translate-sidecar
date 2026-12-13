@@ -143,7 +143,10 @@ final class LlmJsonTranslatorTest extends TestCase
         putenv('TRANSLATE_SIDECAR_LLM_KEY=env-key');
         putenv('TRANSLATE_SIDECAR_LLM_MODEL=a/one, b/two');
         try {
-            self::assertInstanceOf(Client::class, LlmJsonTranslator::clientFromConstants());
+            $client = LlmJsonTranslator::clientFromConstants();
+            self::assertInstanceOf(Client::class, $client);
+            // Issue 25: its own store prefix, not the library's shared default.
+            self::assertSame('translate_sidecar_llm', $client->options()->storeKeyPrefix());
             $this->plugin->translators->reset();
             self::assertArrayHasKey('llm-json', $this->plugin->translators->all());
         } finally {

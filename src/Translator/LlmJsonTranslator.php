@@ -35,6 +35,9 @@ use IndianOpinion\LlmJson\Transport\WordPressTransport;
  */
 final class LlmJsonTranslator implements Translator
 {
+    /** Key prefix of this plugin's llm-json-php store entries. */
+    public const STORE_PREFIX = 'translate_sidecar_llm';
+
     public const PURPOSE = 'translate_sidecar.translate';
 
     public function __construct(private readonly Client $client, private readonly int $maxChars = 6000)
@@ -129,7 +132,9 @@ final class LlmJsonTranslator implements Translator
      * the key or the model is missing. Uses the WordPress HTTP API and
      * transients when WordPress is loaded. One attempt per route and a two
      * minute deadline: the plugin's own backoff handles retries, and a
-     * WP-Cron tick must not hang.
+     * WP-Cron tick must not hang. The store keys carry this plugin's own
+     * prefix, so cooldowns, failure counts and credit holds are not shared
+     * with other plugins that use the library's default prefix.
      */
     public static function clientFromConstants(): ?Client
     {
@@ -147,7 +152,7 @@ final class LlmJsonTranslator implements Translator
             : Provider::openRouter($key);
         $chain = Chain::of(...array_map(static fn (string $model): Route => Route::to($provider, $model), $models));
         $client = Client::create($chain, function_exists('wp_remote_post') ? new WordPressTransport() : null)
-            ->withOptions(Options::defaults()->withAttemptsPerRoute(1)->withDeadline(120));
+            ->withOptions(Options::defaults()->withAttemptsPerRoute(1)->withDeadline(120)->withStoreKeyPrefix(self::STORE_PREFIX));
         if (function_exists('get_transient')) {
             $client = $client->withStore(new WordPressTransientStore());
         }

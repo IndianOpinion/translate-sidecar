@@ -107,6 +107,17 @@ final class OperationsTest extends TestCase
         self::assertCount(2, array_filter($wpdb->queries, static fn (string $q): bool => str_contains($q, 'wp_postmeta WHERE meta_key LIKE')));
         self::assertSame([], \WpStub::$scheduled);
         self::assertSame([], \WpStub::$siteOptions);
+        // Issue 25: the plugin's own llm-json-php entries go, the library's
+        // shared default prefix is left to the plugins that share it.
+        $sitemeta = array_values(array_filter($wpdb->queries, static fn (string $q): bool => str_contains($q, 'DELETE FROM wp_sitemeta')));
+        self::assertSame([
+            "DELETE FROM wp_sitemeta WHERE meta_key LIKE '\\_site\\_transient\\_translate\\_sidecar\\_llm%'",
+            "DELETE FROM wp_sitemeta WHERE meta_key LIKE '\\_site\\_transient\\_timeout\\_translate\\_sidecar\\_llm%'",
+        ], $sitemeta);
+        self::assertCount(4, array_filter($wpdb->queries, static fn (string $q): bool => str_contains($q, 'transient') && str_contains($q, 'wp_options')), 'Value and timeout on each of two sites.');
+        foreach ($wpdb->queries as $q) {
+            self::assertStringNotContainsString('llmjson', $q);
+        }
     }
 
     /** Test 85 (section 8). */
